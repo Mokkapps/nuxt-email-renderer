@@ -1,5 +1,22 @@
 # Changelog
 
+## v4.1.2
+
+[compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.1.1...v4.1.2)
+
+### 🩹 Fixes
+
+- Pin @vitejs/plugin-vue to 6.1.0 to keep Nitro builds working ([eb569f5](https://github.com/Mokkapps/nuxt-email-renderer/commit/eb569f5))
+
+### ✅ Tests
+
+- Give the compatibility install its own timeout ([1bd5292](https://github.com/Mokkapps/nuxt-email-renderer/commit/1bd5292))
+- Resolve the compatibility fixture dir to its real path ([48e7d80](https://github.com/Mokkapps/nuxt-email-renderer/commit/48e7d80))
+
+### ❤️ Contributors
+
+- Michael Hoffmann ([@Mokkapps](https://github.com/Mokkapps))
+
 ## v4.1.1
 
 [compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.1.0...v4.1.1)

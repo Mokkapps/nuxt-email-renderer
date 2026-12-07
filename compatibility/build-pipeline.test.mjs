@@ -64,16 +64,21 @@ async function stop(running) {
   await running.finished
 }
 
-async function run(command, args, options) {
+async function run(command, args, { timeout = 240_000, ...options } = {}) {
   const running = start(command, args, options)
-  const timeout = setTimeout(() => void stop(running), 240_000)
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    void stop(running)
+  }, timeout)
   try {
     const { code } = await running.finished
-    assert.equal(code, 0, `${command} ${args.join(' ')} failed:\n${running.output()}`)
+    const reason = timedOut ? `timed out after ${timeout / 1000}s` : 'failed'
+    assert.equal(code, 0, `${command} ${args.join(' ')} ${reason}:\n${running.output()}`)
     return running.stdout()
   }
   finally {
-    clearTimeout(timeout)
+    clearTimeout(timer)
     await stop(running)
   }
 }
@@ -127,8 +132,9 @@ before(async () => {
       '@types/node': '^24.0.0',
     },
   }, null, 2))
-  await run(npm, ['install', '--no-audit', '--no-fund'])
-}, { timeout: 300_000 })
+  // A cold install on Windows runners takes close to four minutes.
+  await run(npm, ['install', '--no-audit', '--no-fund'], { timeout: 600_000 })
+}, { timeout: 660_000 })
 
 after(async () => {
   if (fixtureDir) await rm(fixtureDir, { recursive: true, force: true })

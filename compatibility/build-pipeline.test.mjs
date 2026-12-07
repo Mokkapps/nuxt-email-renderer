@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const repoDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const nuxtVersion = process.env.EMAIL_TEST_NUXT || '4.6.4'
+const nuxtVersion = process.env.EMAIL_TEST_NUXT || '4.7.1'
 // Dev-only endpoints the DevTools client calls.
 const devApi = '/__nuxt-email-renderer/api/templates'
 const goldenDir = join(repoDir, 'compatibility/golden')

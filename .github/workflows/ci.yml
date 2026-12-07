@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        nuxt: ['4.6.4']
+        nuxt: ['4.7.1']
         modes: ['development,production,prerender']
         include:
           # Lowest supported version. Its prerendering fails without this module too.
@@ -27,7 +27,7 @@ jobs:
             nuxt: '4.1.0'
             modes: 'development,production'
           - os: windows-latest
-            nuxt: '4.6.4'
+            nuxt: '4.7.1'
             modes: 'development,production,prerender'
     steps:
       - uses: actions/checkout@v5

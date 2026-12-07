@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const repoDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const nuxtVersion = process.env.EMAIL_TEST_NUXT || '4.6.4'
+const nuxtVersion = process.env.EMAIL_TEST_NUXT || '4.7.1'
 // Dev-only endpoints the DevTools client calls.
 const devApi = '/__nuxt-email-renderer/api/templates'
 const goldenDir = join(repoDir, 'compatibility/golden')
@@ -64,16 +64,21 @@ async function stop(running) {
   await running.finished
 }
 
-async function run(command, args, options) {
+async function run(command, args, { timeout = 240_000, ...options } = {}) {
   const running = start(command, args, options)
-  const timeout = setTimeout(() => void stop(running), 240_000)
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    void stop(running)
+  }, timeout)
   try {
     const { code } = await running.finished
-    assert.equal(code, 0, `${command} ${args.join(' ')} failed:\n${running.output()}`)
+    const reason = timedOut ? `timed out after ${timeout / 1000}s` : 'failed'
+    assert.equal(code, 0, `${command} ${args.join(' ')} ${reason}:\n${running.output()}`)
     return running.stdout()
   }
   finally {
-    clearTimeout(timeout)
+    clearTimeout(timer)
     await stop(running)
   }
 }
@@ -110,7 +115,9 @@ async function waitForServer(url, running) {
 }
 
 before(async () => {
-  fixtureDir = await mkdtemp(join(tmpdir(), 'nuxt-email-pipeline-'))
+  // Windows runners report the temp directory as an 8.3 short path (RUNNER~1).
+  // Vite's server.fs.allow holds the long path and denies files under the short one.
+  fixtureDir = await realpath(await mkdtemp(join(tmpdir(), 'nuxt-email-pipeline-')))
   await cp(join(repoDir, 'compatibility/fixture'), fixtureDir, { recursive: true })
   const packOutput = await run(npm, ['pack', '--ignore-scripts', '--json', '--pack-destination', fixtureDir], { cwd: repoDir })
   const [{ filename }] = JSON.parse(packOutput)
@@ -127,8 +134,9 @@ before(async () => {
       '@types/node': '^24.0.0',
     },
   }, null, 2))
-  await run(npm, ['install', '--no-audit', '--no-fund'])
-}, { timeout: 300_000 })
+  // A cold install on Windows runners takes close to four minutes.
+  await run(npm, ['install', '--no-audit', '--no-fund'], { timeout: 600_000 })
+}, { timeout: 660_000 })
 
 after(async () => {
   if (fixtureDir) await rm(fixtureDir, { recursive: true, force: true })

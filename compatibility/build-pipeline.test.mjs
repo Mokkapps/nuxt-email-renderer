@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -115,7 +115,9 @@ async function waitForServer(url, running) {
 }
 
 before(async () => {
-  fixtureDir = await mkdtemp(join(tmpdir(), 'nuxt-email-pipeline-'))
+  // Windows runners report the temp directory as an 8.3 short path (RUNNER~1).
+  // Vite's server.fs.allow holds the long path and denies files under the short one.
+  fixtureDir = await realpath(await mkdtemp(join(tmpdir(), 'nuxt-email-pipeline-')))
   await cp(join(repoDir, 'compatibility/fixture'), fixtureDir, { recursive: true })
   const packOutput = await run(npm, ['pack', '--ignore-scripts', '--json', '--pack-destination', fixtureDir], { cwd: repoDir })
   const [{ filename }] = JSON.parse(packOutput)

@@ -11,6 +11,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 const repoDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const nuxtVersion = process.env.EMAIL_TEST_NUXT || '4.7.1'
+// Nuxt 5 builds the server with Nitro v3, which the app has to install itself.
+const isNuxt5 = /(?:^|@)5\b|@5x$/.test(nuxtVersion)
 // Dev-only endpoints the DevTools client calls.
 const devApi = '/__nuxt-email-renderer/api/templates'
 const goldenDir = join(repoDir, 'compatibility/golden')
@@ -119,6 +121,7 @@ before(async () => {
   // Vite's server.fs.allow holds the long path and denies files under the short one.
   fixtureDir = await realpath(await mkdtemp(join(tmpdir(), 'nuxt-email-pipeline-')))
   await cp(join(repoDir, 'compatibility/fixture'), fixtureDir, { recursive: true })
+  if (isNuxt5) await cp(join(repoDir, 'compatibility/fixture-nuxt5'), fixtureDir, { recursive: true })
   const packOutput = await run(npm, ['pack', '--ignore-scripts', '--json', '--pack-destination', fixtureDir], { cwd: repoDir })
   const [{ filename }] = JSON.parse(packOutput)
   await writeFile(join(fixtureDir, 'package.json'), JSON.stringify({
@@ -132,10 +135,13 @@ before(async () => {
       'typescript': '^5.9.3',
       'vue-tsc': '^3.3.1',
       '@types/node': '^24.0.0',
+      ...isNuxt5 && { nitro: 'latest' },
     },
   }, null, 2))
   // A cold install on Windows runners takes close to four minutes.
-  await run(npm, ['install', '--no-audit', '--no-fund'], { timeout: 600_000 })
+  // npm rejects nightly prereleases such as `npm:nuxt-nightly@5x` against the `nuxt >=4.1.0` peer range.
+  const peerFlags = nuxtVersion.includes('nightly') ? ['--legacy-peer-deps'] : []
+  await run(npm, ['install', '--no-audit', '--no-fund', ...peerFlags], { timeout: 600_000 })
 }, { timeout: 660_000 })
 
 after(async () => {

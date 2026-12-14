@@ -13,11 +13,20 @@ export function setupDevToolsUI(nuxt: Nuxt, resolver: Resolver) {
   if (existsSync(clientPath)) {
     nuxt.hook('vite:serverCreated', async (server) => {
       const { default: sirv } = await import('sirv')
-      server.middlewares.use(
-        DEVTOOLS_UI_ROUTE,
-        // No SPA fallback: requests to the dev API must reach Nitro.
-        sirv(clientPath, { dev: true }),
-      )
+      // No SPA fallback: requests to the dev API must reach Nitro.
+      const serve = sirv(clientPath, { dev: true })
+      // Not mounted on the route: Nitro's Vite dev server (Nuxt 5) leaves every URL
+      // under a mounted route to Vite, which would answer the dev API with a 404.
+      server.middlewares.use((req, res, next) => {
+        const url = req.url ?? ''
+        const path = url.slice(DEVTOOLS_UI_ROUTE.length)
+        if (!url.startsWith(DEVTOOLS_UI_ROUTE) || !/^(?:[/?]|$)/.test(path) || path.startsWith('/api/')) return next()
+        req.url = path.startsWith('/') ? path : `/${path}`
+        serve(req, res, () => {
+          req.url = url
+          next()
+        })
+      })
     })
   }
   // In this repository, `pnpm client:dev` serves the client on a separate port.

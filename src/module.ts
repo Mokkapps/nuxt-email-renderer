@@ -14,7 +14,7 @@ import {
 import vue from '@vitejs/plugin-vue'
 import { setupDevToolsUI } from './devtools'
 import { loadI18nConfig } from './i18n'
-import { nitroInlineAssetPlugin } from './inline-asset-plugin'
+import { nitroInlineAssetPlugin, viteInlineAssetPlugin } from './inline-asset-plugin'
 import { emailComponentFiles } from './runtime/components'
 import { generateComponentsModule, generateTemplatesModule, scanEmailTemplates } from './templates'
 
@@ -119,19 +119,31 @@ export default defineNuxtModule<ModuleOptions>({
       })
     }
 
+    // Email templates need their own Vue compiler in the server bundle, with
+    // whitespace preserved as written.
+    const createEmailVuePlugin = (include?: RegExp) => vue({
+      include,
+      isProduction: !nuxt.options.dev,
+      template: { compilerOptions: { whitespace: 'preserve' } },
+    })
+    // Nuxt 5 builds Nitro as a Vite environment, where Nuxt's own Vue plugin
+    // already compiles every `.vue` file. Nuxt 4 always resolves this to false.
+    const usesNitroVite = 'nitroViteEnvironment' in nuxt.options.experimental
+      && !!nuxt.options.experimental.nitroViteEnvironment
+    if (usesNitroVite) {
+      setupNitroViteEnvironment([...templatesDirs, resolver.resolve('./runtime/components')])
+    }
+
     nuxt.hook('nitro:config', (nitroConfig) => {
-      // Email templates need their own Vue compiler in the server bundle, with
-      // whitespace preserved as written.
       nitroConfig.rollupConfig ||= {}
-      const plugins = nitroConfig.rollupConfig.plugins
-      nitroConfig.rollupConfig.plugins = [
-        nitroInlineAssetPlugin(),
-        vue({
-          isProduction: !nuxt.options.dev,
-          template: { compilerOptions: { whitespace: 'preserve' } },
-        }),
-        ...(Array.isArray(plugins) ? plugins : plugins ? [plugins] : []),
-      ] as never
+      if (!usesNitroVite) {
+        const plugins = nitroConfig.rollupConfig.plugins
+        nitroConfig.rollupConfig.plugins = [
+          nitroInlineAssetPlugin(),
+          createEmailVuePlugin(),
+          ...(Array.isArray(plugins) ? plugins : plugins ? [plugins] : []),
+        ] as never
+      }
 
       if (hasI18n) {
         // Bundle vue-i18n so strict package managers (pnpm) need no direct dependency.
@@ -177,6 +189,69 @@ export default defineNuxtModule<ModuleOptions>({
         })
       }
       if (options.devtools) setupDevToolsUI(nuxt, resolver)
+    }
+
+    /** Compile only email files with the email compiler, in Vite and in the prerender bundle. */
+    function setupNitroViteEnvironment(emailDirs: string[]) {
+      // Match either separator: Rolldown ids outside Vite keep Windows backslashes.
+      const dirPatterns = emailDirs.map(dir => dir.split(/[\\/]/)
+        .map(segment => segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('[\\\\/]'))
+      const emailFiles = new RegExp(`^(?:${dirPatterns.join('|')})[\\\\/].*\\.vue(?:\\?|$)`)
+      // The exclude applies to every environment, so the email compiler must too.
+      nuxt.options.vite.vue ||= {}
+      const exclude = nuxt.options.vite.vue.exclude
+      nuxt.options.vite.vue.exclude = [
+        ...(Array.isArray(exclude) ? exclude : exclude ? [exclude] : []),
+        emailFiles,
+      ]
+      // plugin-vue handles every `?vue` sub-request regardless of `include`.
+      // Leave other components' sub-requests to Nuxt's compiler, otherwise
+      // their scoped styles are scoped twice.
+      const emailVuePlugin = createEmailVuePlugin(emailFiles)
+      type Handler = (this: unknown, ...args: unknown[]) => unknown
+      const { load, transform } = emailVuePlugin as unknown as Record<'load' | 'transform', { handler: Handler }>
+      const isOtherSubRequest = (id: unknown) => typeof id === 'string' && /[?&]vue\b/.test(id) && !emailFiles.test(id)
+      nuxt.options.vite.plugins ||= []
+      nuxt.options.vite.plugins.push(
+        {
+          ...viteInlineAssetPlugin(),
+          applyToEnvironment: environment => environment.name === 'nitro',
+        },
+        {
+          ...emailVuePlugin,
+          name: 'nuxt-email:vue',
+          // User plugins run after Nuxt's, whose SSR style plugin parses `.vue`
+          // files as compiled JavaScript. Compile email files before it.
+          enforce: 'pre',
+          load: {
+            ...load,
+            handler(...args: unknown[]) {
+              return isOtherSubRequest(args[0]) ? null : load.handler.apply(this, args)
+            },
+          },
+          transform: {
+            handler(...args: unknown[]) {
+              return isOtherSubRequest(args[1]) ? null : transform.handler.apply(this, args)
+            },
+          },
+        } as typeof emailVuePlugin,
+      )
+
+      // Prerendering bundles with Rolldown outside Vite and needs its own compiler.
+      nuxt.hook('nitro:init', (nitro) => {
+        nitro.hooks.hook('prerender:config', (config) => {
+          // `config` is a shallow copy of Nitro's options; don't mutate the shared rollupConfig.
+          config.rollupConfig = {
+            ...config.rollupConfig,
+            plugins: [
+              nitroInlineAssetPlugin() as never,
+              createEmailVuePlugin(emailFiles) as never,
+              ...(Array.isArray(config.rollupConfig?.plugins) ? config.rollupConfig.plugins : []),
+            ],
+          }
+        })
+      })
     }
 
     addTypeTemplate({

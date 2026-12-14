@@ -26,6 +26,10 @@ jobs:
           - os: ubuntu-latest
             nuxt: '4.1.0'
             modes: 'development,production'
+          # Nuxt 5 builds Nitro as a Vite environment, a separate build pipeline.
+          - os: ubuntu-latest
+            nuxt: 'npm:nuxt-nightly@5.0.0-2612142135-976d8b3'
+            modes: 'development,production,prerender'
           - os: windows-latest
             nuxt: '4.7.1'
             modes: 'development,production,prerender'

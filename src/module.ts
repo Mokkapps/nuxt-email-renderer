@@ -10,11 +10,13 @@ import {
   getLayerDirectories,
   hasNuxtModule,
   logger,
+  resolveServerVariant,
 } from '@nuxt/kit'
 import vue from '@vitejs/plugin-vue'
 import { setupDevToolsUI } from './devtools'
+import { emailCompiler } from './email-compiler'
 import { loadI18nConfig } from './i18n'
-import { nitroInlineAssetPlugin } from './inline-asset-plugin'
+import { nitroInlineAssetPlugin, viteInlineAssetPlugin } from './inline-asset-plugin'
 import { emailComponentFiles } from './runtime/components'
 import { generateComponentsModule, generateTemplatesModule, scanEmailTemplates } from './templates'
 
@@ -64,7 +66,7 @@ export default defineNuxtModule<ModuleOptions>({
   meta: {
     name: 'nuxt-email-renderer',
     configKey: 'nuxtEmailRenderer',
-    compatibility: { nuxt: '>=4.1.0' },
+    compatibility: { nuxt: '>=4.1.0 || ^5.0.0-alpha.0' },
   },
   defaults: {
     devtools: true,
@@ -73,6 +75,7 @@ export default defineNuxtModule<ModuleOptions>({
   async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
 
+    const nitro3 = resolveServerVariant({ nitro3: true, nitro2: false })
     // One templates directory per layer, highest priority first.
     const layers = getLayerDirectories(nuxt)
     const templatesDirs = layers.flatMap((layer) => {
@@ -119,17 +122,34 @@ export default defineNuxtModule<ModuleOptions>({
       })
     }
 
-    nuxt.hook('nitro:config', (nitroConfig) => {
+    const emailPlugins = nitro3
+      ? [viteInlineAssetPlugin(), emailCompiler(nuxt.options.rootDir, !nuxt.options.dev)]
+      : [
+          nitroInlineAssetPlugin(),
+          vue({
+            isProduction: !nuxt.options.dev,
+            template: { compilerOptions: { whitespace: 'preserve' } },
+          }),
+        ]
+
+    // Nuxt 5 runs Nitro inside Vite, but prerendering still builds a separate
+    // server bundle. Register early in both without touching the app or SSR.
+    if (nitro3) {
+      nuxt.options.vite.plugins ||= []
+      nuxt.options.vite.plugins.unshift(...emailPlugins.map(plugin => ({
+        ...plugin,
+        applyToEnvironment: (environment: { name: string }) => environment.name === 'nitro',
+      })))
+    }
+
+    nuxt.hook('nitro:config', (config) => {
+      const nitroConfig = config as import('nitropack/types').NitroConfig
       // Email templates need their own Vue compiler in the server bundle, with
       // whitespace preserved as written.
       nitroConfig.rollupConfig ||= {}
       const plugins = nitroConfig.rollupConfig.plugins
       nitroConfig.rollupConfig.plugins = [
-        nitroInlineAssetPlugin(),
-        vue({
-          isProduction: !nuxt.options.dev,
-          template: { compilerOptions: { whitespace: 'preserve' } },
-        }),
+        ...emailPlugins,
         ...(Array.isArray(plugins) ? plugins : plugins ? [plugins] : []),
       ] as never
 
@@ -190,7 +210,7 @@ declare module 'vue' {
   interface GlobalComponents extends EmailComponents {}
 }
 
-declare module 'nitropack/types' {
+declare module '${nitro3 ? 'nitro/types' : 'nitropack/types'}' {
   interface NitroRuntimeHooks {
     'nuxt-email-renderer:devtools:resolveProps': (
       context: import('nuxt-email-renderer').DevtoolsPreviewPropsContext

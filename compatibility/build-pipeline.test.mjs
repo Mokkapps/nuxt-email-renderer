@@ -119,6 +119,10 @@ before(async () => {
   // Vite's server.fs.allow holds the long path and denies files under the short one.
   fixtureDir = await realpath(await mkdtemp(join(tmpdir(), 'nuxt-email-pipeline-')))
   await cp(join(repoDir, 'compatibility/fixture'), fixtureDir, { recursive: true })
+  if (nuxtVersion.startsWith('5.')) {
+    const plugin = join(fixtureDir, 'server/plugins/preview-props.ts')
+    await writeFile(plugin, `import { definePlugin as defineNitroPlugin } from 'nitro'\n${await readFile(plugin, 'utf8')}`)
+  }
   const packOutput = await run(npm, ['pack', '--ignore-scripts', '--json', '--pack-destination', fixtureDir], { cwd: repoDir })
   const [{ filename }] = JSON.parse(packOutput)
   await writeFile(join(fixtureDir, 'package.json'), JSON.stringify({
@@ -127,6 +131,10 @@ before(async () => {
     type: 'module',
     dependencies: {
       'nuxt': nuxtVersion,
+      ...nuxtVersion.startsWith('5.') && {
+        'nitro': '3.0.261211-rc',
+        'vue-router': '^5.5.1',
+      },
       'nuxt-email-renderer': `file:./${filename}`,
       'vue': '^3.5.34',
       'typescript': '^5.9.3',
@@ -244,6 +252,15 @@ for (const mode of modes) {
           const response = await fetch(`${url}${devApi}`, { headers: { accept: 'application/json' } })
           assert.equal(response.status, 200, server.output())
           assert.deepEqual(await response.json(), [{ name: 'Welcome', filename: 'Welcome.vue', displayName: 'Welcome' }])
+        })
+        await t.test('renders a preview through the dev API', async () => {
+          const response = await fetch(`${url}/__nuxt-email-renderer/api/render`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ name: 'Welcome' }),
+          })
+          assert.equal(response.status, 200, server.output())
+          assert.equal((await response.json()).subject, `Preview ${email.subject}`)
         })
         await t.test('serves the DevTools client', async () => {
           const response = await fetch(`${url}/__nuxt-email-renderer/`, { signal: AbortSignal.timeout(30_000) })

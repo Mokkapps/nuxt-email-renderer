@@ -35,9 +35,6 @@ importers:
       shiki:
         specifier: ^4.6.0
         version: 4.6.0
-      sirv:
-        specifier: ^3.0.2
-        version: 3.0.2
       yaml:
         specifier: ^2.9.1
         version: 2.9.1

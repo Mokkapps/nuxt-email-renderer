@@ -11,22 +11,21 @@ export function setupDevToolsUI(nuxt: Nuxt, resolver: Resolver) {
 
   // The published package ships a prebuilt client.
   if (existsSync(clientPath)) {
-    nuxt.hook('vite:serverCreated', async (server) => {
-      const { default: sirv } = await import('sirv')
-      server.middlewares.use(
-        DEVTOOLS_UI_ROUTE,
-        // No SPA fallback: requests to the dev API must reach Nitro.
-        sirv(clientPath, { dev: true }),
-      )
+    nuxt.hook('nitro:config', (config) => {
+      // A Vite middleware mounted here also claims the nested API routes on Nuxt 5.
+      const nitro = config as import('nitropack/types').NitroConfig
+      nitro.publicAssets ||= []
+      nitro.publicAssets.push({ dir: clientPath, baseURL: DEVTOOLS_UI_ROUTE, fallthrough: true, maxAge: 0 })
     })
   }
   // In this repository, `pnpm client:dev` serves the client on a separate port.
   else {
     nuxt.hook('vite:extendConfig', (config) => {
-      config.server ||= {}
-      config.server.proxy ||= {}
+      const vite = config as import('vite').UserConfig
+      vite.server ||= {}
+      vite.server.proxy ||= {}
       // Everything except the dev API, which this server handles.
-      config.server.proxy[`^${DEVTOOLS_UI_ROUTE}(?!/api/)`] = {
+      vite.server.proxy[`^${DEVTOOLS_UI_ROUTE}(?!/api/)`] = {
         target: `http://localhost:${DEVTOOLS_UI_LOCAL_PORT}${DEVTOOLS_UI_ROUTE}`,
         changeOrigin: true,
         followRedirects: true,

@@ -14,6 +14,8 @@ A Nuxt module that provides high-quality, unstyled components for creating email
 
 ![Nuxt Email Renderer Screenshot](https://mokkapps.twic.pics/nuxtemail.com/promo.png?twic=v1/resize=-x600)
 
+Supports Nuxt 4.1+ and has been tested with Nuxt 5.0.0-alpha.0 on Nitro 3. See the [installation guide](https://nuxtemail.com/getting-started/installation) for the alpha setup.
+
 ## Used by
 
 - [Weekly Vue News](https://weekly-vue.news) - A curated newsletter for Vue.js & Nuxt developers

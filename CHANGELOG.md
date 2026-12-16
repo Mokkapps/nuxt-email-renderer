@@ -1,5 +1,17 @@
 # Changelog
 
+## v4.2.0
+
+[compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.1.2...v4.2.0)
+
+### 🚀 Enhancements
+
+- Support Nuxt 5 and Nitro 3 alongside Nuxt 4 ([8963eec](https://github.com/Mokkapps/nuxt-email-renderer/commit/8963eec))
+
+### ❤️ Contributors
+
+- Michael Hoffmann ([@Mokkapps](https://github.com/Mokkapps))
+
 ## v4.1.2
 
 [compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.1.1...v4.1.2)

@@ -12,37 +12,59 @@ const INLINE_IMAGE_MIME_TYPES: Record<string, string> = {
 
 const INLINE_TEXT_EXTENSIONS = new Set(['.css'])
 
+interface ResolveContext {
+  resolve: (source: string, importer?: string, options?: { skipSelf?: boolean }) => Promise<{ id: string } | null>
+}
+
 /** Normalize a path to forward slashes (no-op on POSIX, converts backslashes on Windows). */
 function toForwardSlashes(p: string): string {
   return p.replace(/\\/g, '/')
 }
 
+/** Resolve a relative or absolute `?inline` import; aliases are left to the other resolvers. */
+function resolveInlinePath(source: string, importer?: string) {
+  const cleanSource = source.slice(0, -'?inline'.length)
+
+  if (source.startsWith('.') && importer) {
+    const dir = posix.dirname(toForwardSlashes(importer))
+    return `${posix.join(dir, cleanSource)}?inline`
+  }
+
+  if (isAbsolute(cleanSource) || posix.isAbsolute(cleanSource)) {
+    return source
+  }
+
+  return null
+}
+
 /**
  * Adds `?inline` support to Nitro's Rollup build so server-side templates can import local
  * images as data URLs and CSS files as raw strings.
- * Imports without `?inline` are ignored and continue through the default
- * Nitro/Rollup pipeline unchanged.
+ *
+ * Plain `.css` imports are loaded as raw strings too. Otherwise Nitro 2's raw plugin would
+ * load them and mark the whole chunk `ROLLUP_NO_REPLACE`, which stops Nitro from rewriting
+ * `import.meta` and build-time constants in every module bundled with the email templates.
+ * Other imports without `?inline` continue through the default Nitro/Rollup pipeline.
  */
 export function nitroInlineAssetPlugin() {
   return {
     name: 'nitro-inline-assets',
-    resolveId(source: string, importer?: string) {
-      if (!source.endsWith('?inline')) {
+    // Rollup and Vite call this with a plugin context; direct calls may have none.
+    async resolveId(this: unknown, source: string, importer?: string) {
+      const plainCss = INLINE_TEXT_EXTENSIONS.has(extname(source).toLowerCase())
+      if (!plainCss && !source.endsWith('?inline')) {
         return null
       }
 
-      const cleanSource = source.slice(0, -'?inline'.length)
-
-      if (source.startsWith('.') && importer) {
-        const dir = posix.dirname(toForwardSlashes(importer))
-        return `${posix.join(dir, cleanSource)}?inline`
+      const inlineSource = plainCss ? `${source}?inline` : source
+      const resolved = resolveInlinePath(inlineSource, importer)
+      const context = this as Partial<ResolveContext> | undefined
+      if (resolved || !plainCss || !context?.resolve) {
+        return resolved
       }
 
-      if (isAbsolute(cleanSource) || posix.isAbsolute(cleanSource)) {
-        return source
-      }
-
-      return null
+      // Aliased CSS (`~/assets/email.css`): let the aliases resolve its `?inline` form.
+      return (await context.resolve(inlineSource, importer, { skipSelf: true }))?.id ?? null
     },
     async load(id: string) {
       if (!id.endsWith('?inline')) {
@@ -77,9 +99,9 @@ export function viteInlineAssetPlugin() {
   return {
     name: 'nuxt-email:inline-assets',
     enforce: 'pre' as const,
-    resolveId(source: string, importer?: string) {
-      const resolved = plugin.resolveId(source, importer)
-      if (!resolved) return null
+    async resolveId(this: ResolveContext, source: string, importer?: string) {
+      const resolved = await plugin.resolveId.call(this, source, importer)
+      if (!resolved?.endsWith('?inline')) return null
       const path = resolved.slice(0, -'?inline'.length)
       const extension = extname(path).toLowerCase()
       if (!INLINE_TEXT_EXTENSIONS.has(extension) && !INLINE_IMAGE_MIME_TYPES[extension]) return null

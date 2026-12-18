@@ -238,6 +238,12 @@ for (const mode of modes) {
       await t.test('embeds inline CSS in the email style element', () => {
         assert.match(email.html, /<style data-id="__nuxt-email-style">[^<]*--email-pipeline-color:\s*#123456;/)
       })
+      await t.test('embeds CSS imported without ?inline', async () => {
+        const response = await fetch(`${url}/api/plain-css`, { headers: { accept: 'application/json' } })
+        const body = await response.text()
+        assert.equal(response.status, 200, `${body}\n${server.output()}`)
+        assert.match(JSON.parse(body).html, /<style data-id="__nuxt-email-style">[^<]*--email-plain-css-color:\s*#654321;/)
+      })
       await t.test('renders the same HTML as the golden file', async () => {
         // The dev server keeps one extra space after the doctype.
         await assertGolden(mode === 'development' ? 'Welcome.dev.html' : 'Welcome.html', email.html)
@@ -251,7 +257,10 @@ for (const mode of modes) {
         await t.test('lists templates through the dev API', async () => {
           const response = await fetch(`${url}${devApi}`, { headers: { accept: 'application/json' } })
           assert.equal(response.status, 200, server.output())
-          assert.deepEqual(await response.json(), [{ name: 'Welcome', filename: 'Welcome.vue', displayName: 'Welcome' }])
+          assert.deepEqual(await response.json(), [
+            { name: 'PlainCss', filename: 'PlainCss.vue', displayName: 'Plain Css' },
+            { name: 'Welcome', filename: 'Welcome.vue', displayName: 'Welcome' },
+          ])
         })
         await t.test('renders a preview through the dev API', async () => {
           const response = await fetch(`${url}/__nuxt-email-renderer/api/render`, {

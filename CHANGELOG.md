@@ -1,5 +1,17 @@
 # Changelog
 
+## v4.2.1
+
+[compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.2.0...v4.2.1)
+
+### 🩹 Fixes
+
+- Inline plain CSS imports in server builds ([bc2a9f1](https://github.com/Mokkapps/nuxt-email-renderer/commit/bc2a9f1))
+
+### ❤️ Contributors
+
+- Michael Hoffmann ([@Mokkapps](https://github.com/Mokkapps))
+
 ## v4.2.0
 
 [compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.1.2...v4.2.0)

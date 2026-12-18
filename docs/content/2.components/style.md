@@ -120,6 +120,8 @@ import brandCss from '~/assets/css/variables.css?inline'
 </template>
 ```
 
+Inside the server build, a plain import such as `import brandCss from '~/assets/css/variables.css'` also loads the file as a string. Keep the `?inline` suffix if your application code (pages or components) imports the same template, because the browser build gives plain CSS imports no default export.
+
 ### Option 2: Inject CSS globally for all templates
 
 Use the `globalCss` module option to automatically inject CSS into every email template:

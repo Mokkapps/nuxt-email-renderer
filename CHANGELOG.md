@@ -1,5 +1,17 @@
 # Changelog
 
+## v4.2.2
+
+[compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.2.1...v4.2.2)
+
+### 🩹 Fixes
+
+- **deps:** Unpin @vitejs/plugin-vue now that 6.1.2 supports Nitro builds ([fad2297](https://github.com/Mokkapps/nuxt-email-renderer/commit/fad2297))
+
+### ❤️ Contributors
+
+- Jonas Thelemann <e-mail@jonas-thelemann.de>
+
 ## v4.2.1
 
 [compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.2.0...v4.2.1)

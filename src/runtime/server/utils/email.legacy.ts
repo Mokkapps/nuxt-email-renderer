@@ -1,11 +1,11 @@
-import type { Component } from 'vue'
 import { createError } from 'h3'
 import { useRuntimeConfig } from 'nitropack/runtime'
 import { emailComponents } from '#email-components'
 import { emailTemplateInfos, emailTemplates } from '#email-templates'
 import type { EmailTemplateInfo } from '../../types'
+import type { RenderEmailComponent } from '../../types/templates'
 import { render } from './render'
-import type { ExtractComponentProps, RenderContext, RenderOptions } from './render'
+import type { RenderContext, RenderOptions } from './render'
 
 /** Accept `Welcome` as well as `Welcome.vue`. */
 function templateName(name: string) {
@@ -21,11 +21,11 @@ export function getEmailTemplateInfos(): EmailTemplateInfo[] {
 }
 
 /** Render an email template from the emails directory by name. */
-export async function renderEmailComponent<T extends Component>(
+export const renderEmailComponent: RenderEmailComponent = async (
   name: string,
-  props?: ExtractComponentProps<T>,
+  props?: object,
   options?: RenderOptions,
-) {
+) => {
   const component = emailTemplates[templateName(name)]
   if (!component) {
     throw createError({
@@ -35,7 +35,7 @@ export async function renderEmailComponent<T extends Component>(
   }
 
   const config = useRuntimeConfig().nuxtEmailRenderer as Pick<RenderContext, 'globalCss' | 'i18n'> | undefined
-  return render(component, props, options, {
+  return render(component, props as never, options, {
     components: emailComponents,
     globalCss: config?.globalCss,
     i18n: config?.i18n,

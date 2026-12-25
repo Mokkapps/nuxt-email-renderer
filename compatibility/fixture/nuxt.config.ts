@@ -6,4 +6,5 @@ export default defineNuxtConfig({
     ? { '/': { prerender: true } }
     : {},
   compatibilityDate: '2025-07-15',
+  nuxtEmailRenderer: { typedTemplates: true },
 })

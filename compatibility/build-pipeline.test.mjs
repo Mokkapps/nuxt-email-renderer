@@ -161,9 +161,26 @@ async function assertGolden(name, actual) {
   assert.equal(actual, expected, `${name} differs from the golden file. Run with UPDATE_GOLDEN=true if the change is intended.`)
 }
 
-test(`${nuxtVersion}: types`, { timeout: 300_000 }, async () => {
+async function checkTypes() {
   await run(process.execPath, [join(fixtureDir, 'node_modules/nuxt/bin/nuxt.mjs'), 'prepare'])
   await run(process.execPath, [join(fixtureDir, 'node_modules/vue-tsc/bin/vue-tsc.js'), '-b', '--noEmit'])
+}
+
+test(`${nuxtVersion}: types`, { timeout: 300_000 }, checkTypes)
+
+test(`${nuxtVersion}: types without typedTemplates`, { timeout: 300_000 }, async () => {
+  const config = join(fixtureDir, 'nuxt.config.ts')
+  const typedEmails = join(fixtureDir, 'server/utils/typed-emails.ts')
+  const [configSource, typedEmailsSource] = await Promise.all([readFile(config, 'utf8'), readFile(typedEmails, 'utf8')])
+  try {
+    await writeFile(config, configSource.replace('typedTemplates: true', 'typedTemplates: false'))
+    // Every call must be accepted, including those the typed variant rejects.
+    await writeFile(typedEmails, typedEmailsSource.replace(/^.*(?:@ts-expect-error|<typeof WelcomeEmail>|import type).*\n/gm, ''))
+    await checkTypes()
+  }
+  finally {
+    await Promise.all([writeFile(config, configSource), writeFile(typedEmails, typedEmailsSource)])
+  }
 })
 
 // Prerendering an empty app fails on Nuxt 4.1/4.2 with today's transitive

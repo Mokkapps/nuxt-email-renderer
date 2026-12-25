@@ -1,5 +1,5 @@
 import { readdir } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import type { EmailTemplateInfo } from './runtime/types'
 
 /** Turn `PasswordReset` into `Password Reset`. */
@@ -45,6 +45,23 @@ export function generateTemplatesModule(templates: EmailTemplateInfo[]): string 
     ...imports,
     `export const emailTemplates = {\n${components.join('\n')}\n}`,
     `export const emailTemplateInfos = {\n${infos.join('\n')}\n}`,
+  ].join('\n')
+}
+
+/** Declaration of `#email-template-types`, which types `renderEmailComponent` by template name. */
+export function generateTemplateTypes(templates: EmailTemplateInfo[], typesDir: string): string {
+  const entries = templates.map(({ name, filePath }) => {
+    const path = relative(typesDir, filePath).replaceAll('\\', '/')
+    return `    ${JSON.stringify(name)}: typeof import(${JSON.stringify(path)})['default']`
+  })
+  return [
+    // Nuxt's own types for asset imports such as `./logo.svg?inline`, which server code lacks on Nuxt 4.
+    ...entries.length ? [`/// <reference path="./builder-env.d.ts" />`] : [],
+    `declare module '#email-template-types' {`,
+    `  export interface EmailTemplates {`,
+    ...entries,
+    `  }`,
+    `}`,
   ].join('\n')
 }
 

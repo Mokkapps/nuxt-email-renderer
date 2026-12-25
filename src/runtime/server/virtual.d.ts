@@ -12,3 +12,9 @@ declare module '#email-components' {
 
   export const emailComponents: Record<string, Component>
 }
+
+declare module '#email-template-types' {
+  /** Component type of every template, by name. Filled by the generated type declarations. */
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Merged with the generated interface.
+  export interface EmailTemplates {}
+}

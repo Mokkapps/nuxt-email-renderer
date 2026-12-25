@@ -18,7 +18,7 @@ import { emailCompiler } from './email-compiler'
 import { loadI18nConfig } from './i18n'
 import { nitroInlineAssetPlugin, viteInlineAssetPlugin } from './inline-asset-plugin'
 import { emailComponentFiles } from './runtime/components'
-import { generateComponentsModule, generateTemplatesModule, scanEmailTemplates } from './templates'
+import { generateComponentsModule, generateTemplatesModule, generateTemplateTypes, scanEmailTemplates } from './templates'
 
 export type { DevtoolsPreviewPropsContext, EmailTemplate } from './runtime/types'
 export type { RenderOptions, RenderResult } from './runtime/server/utils/render'
@@ -56,6 +56,14 @@ export interface ModuleOptions {
    * ```
    */
   globalCss?: string[]
+  /**
+   * Type `renderEmailComponent` by template: suggest template names and check props.
+   * This adds the templates to the type check of your server code, so they must
+   * type check there as well.
+   *
+   * @default false
+   */
+  typedTemplates: boolean
 }
 
 const LOGGER_PREFIX = 'Nuxt Email Renderer:'
@@ -71,6 +79,7 @@ export default defineNuxtModule<ModuleOptions>({
   defaults: {
     devtools: true,
     codeHighlighting: true,
+    typedTemplates: false,
   },
   async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
@@ -228,6 +237,16 @@ declare module 'nuxt/schema' {
 
 export {}
 `,
+    }, { nuxt: true, nitro: true })
+
+    // A file of its own: with top-level imports, `declare module` could only augment an existing module.
+    addTypeTemplate({
+      filename: 'types/nuxt-email-templates.d.ts',
+      getContents: async ({ nuxt }) => {
+        // Without entries, `renderEmailComponent` accepts any name and props.
+        const templates = options.typedTemplates ? await scanEmailTemplates(templatesDirs) : []
+        return generateTemplateTypes(templates, join(nuxt.options.buildDir, 'types'))
+      },
     }, { nuxt: true, nitro: true })
   },
 })

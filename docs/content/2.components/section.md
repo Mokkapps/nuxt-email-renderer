@@ -56,6 +56,8 @@ The section component renders as a table for maximum email client compatibility:
 </table>
 ```
 
+Padding you set on `ESection` is applied to the inner `<td>` instead of the `<table>`. Some webmail clients force `border-collapse: collapse` on every table, which makes browsers ignore padding on the table itself. All other styles and attributes stay on the `<table>`.
+
 ## Best Practices
 
 ::callout{type="info"}

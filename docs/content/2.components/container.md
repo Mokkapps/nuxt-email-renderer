@@ -67,6 +67,8 @@ The container component renders as a table-based layout for maximum email client
 </table>
 ```
 
+Padding you set on `EContainer` is applied to the inner `<td>` instead of the `<table>`. Some webmail clients force `border-collapse: collapse` on every table, which makes browsers ignore padding on the table itself. All other styles and attributes stay on the `<table>`.
+
 This structure ensures proper rendering across all email clients, including:
 
 - Outlook (all versions)

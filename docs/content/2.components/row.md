@@ -58,6 +58,8 @@ The row component renders as a table for maximum email client compatibility:
 </table>
 ```
 
+Padding you set on `ERow` is applied to a `<td>` that wraps the columns in a nested table instead of the `<table>`. Some webmail clients force `border-collapse: collapse` on every table, which makes browsers ignore padding on the table itself. All other styles and attributes stay on the `<table>`.
+
 ## Best Practices
 
 ::callout{type="info"}

@@ -1,5 +1,21 @@
 # Changelog
 
+## v4.3.0
+
+[compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.2.2...v4.3.0)
+
+### 🚀 Enhancements
+
+- Add typedTemplates option to type renderEmailComponent by template ([5b4c74e](https://github.com/Mokkapps/nuxt-email-renderer/commit/5b4c74e))
+
+### 🩹 Fixes
+
+- Apply padding of ESection, EContainer and ERow to a table cell ([0d2c2a7](https://github.com/Mokkapps/nuxt-email-renderer/commit/0d2c2a7))
+
+### ❤️ Contributors
+
+- Michael Hoffmann ([@Mokkapps](https://github.com/Mokkapps))
+
 ## v4.2.2
 
 [compare changes](https://github.com/Mokkapps/nuxt-email-renderer/compare/v4.2.1...v4.2.2)

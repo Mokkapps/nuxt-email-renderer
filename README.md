@@ -18,7 +18,7 @@ Supports Nuxt 4.1+ and has been tested with Nuxt 5.0.0-alpha.0 on Nitro 3. See t
 
 ## Used by
 
-- [Weekly Vue News](https://weekly-vue.news) - A curated newsletter for Vue.js & Nuxt developers
+- [VueDigest](https://vuedigest.com) - A Vue.js and Nuxt news digest with a weekly newsletter
 - [Nuxt Starter Kit](https://nuxtstarterkit.com) - A boilerplate starter kit for Nuxt projects with authentication, database, and more.
 
 ## Development

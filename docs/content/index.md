@@ -74,10 +74,10 @@ trailing-icon: i-ph-arrow-right
 size: xl
 color: neutral
 variant: outline
-to: https://weekly-vue.news
+to: https://vuedigest.com
 target: _blank
 ---
-Weekly Vue Newsletter
+VueDigest
 :::
 
 :::u-button
